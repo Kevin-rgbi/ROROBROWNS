@@ -1,0 +1,12 @@
+{
+  "jobs": [
+    {
+      "id": 101,
+      "title": "Software Engineering Intern",
+      "content": "<p>Summer 2027. Freshmen and sophomores welcome. Build AI healthcare products.</p>",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/101?gh_src=campus",
+      "updated_at": "2026-06-20T12:00:00Z",
+      "location": { "name": "New York, NY" }
+    }
+  ]
+}
