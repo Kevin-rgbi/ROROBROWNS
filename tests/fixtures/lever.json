@@ -1,0 +1,11 @@
+[
+  {
+    "id": "lever-1",
+    "text": "Machine Learning Intern",
+    "descriptionPlain": "Undergraduate internship building data products.",
+    "hostedUrl": "https://jobs.lever.co/acme/lever-1",
+    "applyUrl": "https://jobs.lever.co/acme/lever-1/apply",
+    "createdAt": 1781956800000,
+    "categories": { "location": "Remote", "commitment": "Internship" }
+  }
+]

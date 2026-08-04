@@ -1,0 +1,15 @@
+{
+  "jobs": [
+    {
+      "id": "ashby-1",
+      "title": "Biomedical Engineering Co-op",
+      "location": "Jersey City, NJ",
+      "descriptionPlain": "Spring 2027 diagnostics product research for undergraduate engineers.",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/ashby-1",
+      "applyUrl": "https://jobs.ashbyhq.com/acme/ashby-1/application",
+      "publishedAt": "2026-06-19T12:00:00Z",
+      "employmentType": "Intern",
+      "isRemote": false
+    }
+  ]
+}
