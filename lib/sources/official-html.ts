@@ -2,13 +2,10 @@ import { load } from "cheerio";
 import type { MonitoredSource, OpportunityInput } from "@/lib/domain";
 import {
   cleanText,
-  extractEligibilitySummary,
-  inferPaid,
-  parseDeadline,
 } from "@/lib/normalization/parsers";
 import { matchesDiscoveryGroups } from "@/lib/normalization/keywords";
-import { chooseApplicationLink, type ApplicationLinkCandidate } from "@/lib/sources/application-links";
 import type { CuratedSourceDefinition } from "@/lib/sources/registry";
+import { parseProgramPage } from "@/lib/sources/program-page";
 
 export type OfficialProgramCandidate = {
   title: string;
@@ -89,51 +86,6 @@ export function extractOfficialProgramCandidates(
   return [...byUrl.values()].slice(0, metadata.detailPageLimit ?? 20);
 }
 
-function applicationCandidates(html: string, detailUrl: string) {
-  const $ = load(html);
-  return $("a[href]")
-    .toArray()
-    .flatMap<ApplicationLinkCandidate>((element) => {
-      const link = $(element);
-      const url = resolveHttpUrl(link.attr("href"), detailUrl);
-      if (!url) return [];
-      return [{ url: url.toString(), label: cleanText(link.text() || link.attr("aria-label") || "") }];
-    });
-}
-
-function extractLocation(text: string) {
-  const match = text.match(/\b(?:location|based in|program site)\s*[:–—-]\s*([A-Za-z .'-]+,\s*[A-Z]{2})\b/)
-    ?? text.match(/\b(?:location|based in|program site)\s*[:–—-]\s*([^.;|]{2,100}?)(?=\s+(?:eligibility|applicants?|undergraduate|the program|deadline|apply)\b|$)/i);
-  return match ? cleanText(match[1]) : "Unspecified";
-}
-
 export function parseOfficialProgramDetail(html: string, detailUrl: string, source: MonitoredSource): OpportunityInput {
-  const $ = load(html);
-  $("script, style, nav, footer, noscript").remove();
-  const main = $("main, article, [role='main']").first();
-  const content = main.length ? main : $("body");
-  const position = cleanText(
-    content.find("h1").first().text()
-      || $("meta[property='og:title']").attr("content")
-      || $("title").text()
-      || source.name,
-  ).slice(0, 300);
-  const text = cleanText(content.text());
-  const selectedApplication = chooseApplicationLink(applicationCandidates(html, detailUrl));
-
-  return {
-    externalId: detailUrl,
-    company: source.company,
-    position,
-    description: content.html() ?? text,
-    location: extractLocation(text),
-    eligibility: extractEligibilitySummary(text),
-    deadline: parseDeadline(text),
-    sourceName: source.name,
-    sourceType: "custom-html",
-    sourceUrl: source.sourceUrl,
-    canonicalUrl: detailUrl,
-    applyUrl: selectedApplication?.confident ? selectedApplication.candidate.url : detailUrl,
-    paid: inferPaid(text),
-  };
+  return parseProgramPage(html, detailUrl, source).input;
 }

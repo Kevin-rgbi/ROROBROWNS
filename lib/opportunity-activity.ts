@@ -6,6 +6,8 @@ type ActivityInput = {
   description: string;
   eligibility?: string | null;
   deadline?: Date | null;
+  applicationDeadline?: Date | null;
+  programApplicationState?: string | null;
 };
 
 const CLOSED_SIGNAL = /\b(?:applications?|application window|submissions?|registration)\b[^.!?]{0,100}\b(?:are|is|has been)?\s*(?:now\s+)?closed\b|\b(?:are|is|has been)\s+now\s+closed\b|\bno longer accepting\b|\bposition has been filled\b|\bjob is no longer available\b/i;
@@ -35,8 +37,10 @@ export function hasClosedOpportunitySignal(input: Pick<ActivityInput, "position"
 }
 
 export function isOpportunityCurrentlyActive(input: ActivityInput, now = new Date()) {
+  if (input.programApplicationState === "closed") return false;
   if (hasClosedOpportunitySignal(input)) return false;
   if (LSPACE_FALL_2026_APPLICATION.test(cleanText(input.position)) && now > new Date(LSPACE_FALL_2026_CLOSES_AT)) return false;
-  if (input.deadline && deadlineDateKey(input.deadline) < dateKeyInNewYork(now)) return false;
+  const deadline = input.applicationDeadline ?? input.deadline;
+  if (deadline && deadlineDateKey(deadline) < dateKeyInNewYork(now)) return false;
   return true;
 }

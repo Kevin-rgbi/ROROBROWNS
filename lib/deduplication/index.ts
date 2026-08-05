@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { OpportunityInput } from "@/lib/domain";
 import { cleanText } from "@/lib/normalization/parsers";
+import { createProgramIdentityKey } from "@/lib/programs/identity";
 
 function normalize(value: string | null | undefined) {
   return (value ?? "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -36,6 +37,16 @@ export function createDedupeKeyV2(
     .update([normalize(input.company), normalizePosition(input.position), normalize(input.location), normalize(term)].join("|"))
     .digest("hex");
   return `v2:${hash}`;
+}
+
+export function createOpportunityIdentityKeys(input: OpportunityInput) {
+  return {
+    canonicalUrl: canonicalizeUrl(input.canonicalUrl ?? input.officialProgramUrl ?? input.applyUrl),
+    applicationUrl: canonicalizeUrl(input.officialApplicationUrl ?? input.applyUrl),
+    programIdentityKey: input.category && input.category !== "employment" ? createProgramIdentityKey(input) : null,
+    versionedDedupeKey: createDedupeKeyV2(input),
+    legacyDedupeKey: createDedupeKey(input),
+  };
 }
 
 export type SourcePreferenceCandidate = {
@@ -76,6 +87,8 @@ export function createContentHash(input: OpportunityInput) {
       remoteStatus: input.remoteStatus ?? null,
       employmentType: normalize(input.employmentType),
       opportunityType: input.opportunityType ?? null,
+      category: input.category ?? null,
+      subtype: input.subtype ?? null,
       semester: normalize(input.semester),
       programYear: input.programYear ?? null,
       requiredGraduationYear: normalize(input.requiredGraduationYear),
@@ -85,6 +98,26 @@ export function createContentHash(input: OpportunityInput) {
       freshmanEligible: input.freshmanEligible ?? false,
       sophomoreEligible: input.sophomoreEligible ?? false,
       deadline: input.deadline?.toISOString() ?? null,
+      applicationOpenDate: input.applicationOpenDate?.toISOString() ?? null,
+      applicationDeadline: input.applicationDeadline?.toISOString() ?? null,
+      priorityDeadline: input.priorityDeadline?.toISOString() ?? null,
+      rollingAdmissions: input.rollingAdmissions ?? null,
+      programStartDate: input.programStartDate?.toISOString() ?? null,
+      programEndDate: input.programEndDate?.toISOString() ?? null,
+      commitmentHoursPerWeek: input.commitmentHoursPerWeek ?? null,
+      programDurationText: normalize(input.programDurationText),
+      stipendAmount: normalize(input.stipendAmount),
+      prizeAmount: normalize(input.prizeAmount),
+      fundingAmount: normalize(input.fundingAmount),
+      applicationFee: normalize(input.applicationFee),
+      cohortName: normalize(input.cohortName),
+      cohortYear: input.cohortYear ?? null,
+      programApplicationState: input.programApplicationState ?? null,
+      educationLevels: [...(input.educationLevels ?? [])].sort(),
+      eligibleGraduationYears: [...(input.eligibleGraduationYears ?? [])].sort(),
+      citizenshipRequirement: normalize(input.citizenshipRequirement),
+      geographicRestrictions: [...(input.geographicRestrictions ?? [])].map(normalize).sort(),
+      officialApplicationUrl: input.officialApplicationUrl ? canonicalizeUrl(input.officialApplicationUrl) : null,
       datePosted: input.datePosted?.toISOString() ?? null,
       paid: input.paid ?? null,
     }))

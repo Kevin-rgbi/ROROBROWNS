@@ -8,7 +8,7 @@ The application is built for Vercel with Next.js App Router, TypeScript strict m
 
 - Public dashboard, searchable opportunity feed, and detailed score explanations
 - Private application status, notes, CSV export, and administrator tools
-- Greenhouse, Lever, Ashby, custom JSON, and lightweight custom HTML adapters
+- Greenhouse, Lever, Ashby, custom JSON/HTML, official program/listing pages, RSS/Atom, sitemap, and calendar adapters
 - Registry-first coverage of official government, research, biomedical, early-career, funding, and technical-industry sources
 - URL/content/title/term deduplication with multi-source provenance and application data preserved on rediscovery
 - Explainable 0–100 scoring with hard eligibility gates and explicit 2028-graduation manual review
@@ -53,6 +53,9 @@ Open [http://localhost:3000](http://localhost:3000). With no database, developme
 | `AI_GATEWAY_API_KEY` | Local only | Vercel AI Gateway API key; Vercel deployments use OIDC automatically |
 | `QWEN_MODEL` | Optional | Gateway model ID; defaults to `alibaba/qwen3.7-plus` |
 | `QWEN_LINK_MODEL` | Optional | Open-weight Qwen model used only to disambiguate application links; defaults to `alibaba/qwen3-next-80b-a3b-instruct` |
+| `QWEN_PROGRAM_MODEL` | Optional | Open-weight Qwen fallback for unresolved facts already present on an official page |
+| `SEARCH_PROVIDER` | Optional | Set to `brave` to enable controlled official-domain search; defaults to `disabled` |
+| `BRAVE_SEARCH_API_KEY` | With Brave search | Server-only Brave Search API credential |
 | `RESEND_API_KEY` | Optional | Resend API key; kept server-only |
 | `NOTIFICATION_EMAIL` | Optional | Email notification destination |
 | `DISCORD_WEBHOOK_URL` | Optional | Discord notification webhook; kept server-only |
@@ -100,6 +103,8 @@ Run production migrations deliberately before promoting a deployment. Back up or
 
 `drizzle/0005_opportunity_sources.sql` is additive. It creates `opportunity_sources` and backfills one observation from each existing opportunity without altering statuses, private notes, application tracking, source enablement, or opportunity rows. Its safe rollback is `drizzle/rollback/0005_opportunity_sources.sql`, which drops only the provenance table. `drizzle/0006_match_score_threshold.sql` changes the default high-match threshold to 85 and updates only rows still using the untouched legacy default of 7.
 
+`drizzle/0007_nontraditional_opportunities.sql` adds nullable structured program and provenance fields without replacing legacy columns. `drizzle/0008_discovery_operations.sql` adds query controls, missed-opportunity reports, review items, per-source results, notification history, and score history. Both migrations are additive, use stable backfills only where values are null, and have matching rollbacks that remove only their new structures.
+
 ## Auth.js administrator access
 
 This project uses the latest stable `next-auth` release with JWT sessions, a server-hashed administrator password, and optional Google OAuth. It intentionally avoids an open sign-up flow.
@@ -110,7 +115,7 @@ The allowlist is checked during sign-in and again on every protected page/API re
 
 ## Sources
 
-Add or disable sources at `/admin/sources`.
+Add or disable sources at `/admin/sources`. Use `/admin/discovery` to control approved search queries, review uncertain results, inspect adapter health, and submit an official URL that the scanner missed.
 
 The code-owned registry in `lib/sources/registry.ts` is synchronized before each refresh. It upserts source identity, URL, adapter, token, and priority, but deliberately does not overwrite administrator enable/disable choices, failure counts, or last-check timestamps. New official endpoints should be added disabled unless they are reachable and covered by a fixture. The registry contains government, NYC/CUNY research, computational biomedical and cancer-research, technical industry, early-career, scholarship, grant, competition, and conference sources. A blocked or access-controlled source must remain disabled rather than being bypassed.
 
@@ -143,6 +148,14 @@ Use a public HTTP(S) endpoint that returns an array, or an object containing `jo
 
 Only add pages that explicitly permit automated access. Curated official pages use bounded index/detail discovery, same-origin detail links, and a maximum of 20 detail requests per source. Parsing remains conservative: it does not execute scripts, bypass access controls, or solve CAPTCHAs. Private-network hosts, embedded credentials, nonstandard ports, and inaccessible detail pages are rejected or isolated.
 
+### Official program discovery
+
+- `program_page` parses one official application or program page.
+- `listing_page` follows only bounded, approved detail links from an official index.
+- `rss`, `sitemap`, `calendar`, and `newsroom` discover candidates but still pass each page through the same active-opportunity detector.
+- `search_query` is optional, disabled by default, restricted to approved domains, and never turns an unknown domain directly into an opportunity.
+- Robots rules, same-origin/domain allowlists, request pacing, SSRF checks, and detail limits apply before candidate pages enter normalization.
+
 ## Refresh pipeline and Cron
 
 The daily target is **4:00 AM America/New_York**. Because Vercel cron expressions are UTC, `vercel.json` schedules `/api/cron/refresh` at `0 8 * * *` and `/api/cron/refresh-standard-time` at `0 9 * * *`. Both routes authenticate `Authorization: Bearer $CRON_SECRET` before a shared timezone gate; only the invocation whose New York local hour is 04 runs. The other returns a successful no-op. This covers EDT and EST without manually changing the schedule, and the database refresh lock remains a second line of defense.
@@ -152,12 +165,14 @@ The refresh service:
 1. Acquires a unique database lock and creates a `refreshRuns` record.
 2. Synchronizes the curated registry without overwriting administrator controls.
 3. Loads enabled sources by priority and fetches up to four concurrently.
-4. Normalizes, sanitizes, validates, applies grouped discovery terms, eligibility-gates, scores, and deduplicates records.
+4. Dispatches each due source by source kind, then normalizes, sanitizes, validates, applies grouped discovery terms, eligibility-gates, scores, and deduplicates records.
 5. Looks up canonical/application URL, versioned title/company/location/term identity, then the legacy key for compatibility.
 6. Upserts source provenance while preserving private notes, application status, original discovery time, and tracking history.
 7. Separates new, materially updated, reopened, unchanged, inactive, and notification-candidate counts.
 8. Increments missing counts and inactivates a record only after three consecutive misses.
 9. Records source errors without aborting the other sources, sends optional notifications, and finalizes the run summary.
+
+Source-specific refresh intervals prevent low-change program pages from being fetched as often as fast-moving feeds. The admin discovery workspace shows per-kind discoveries and errors, pending manual review, unresolved missed-source reports, and controlled search-query yield.
 
 Administrators can invoke the same pipeline with `POST /api/admin/refresh`. Concurrent refreshes return HTTP 409.
 
@@ -195,7 +210,7 @@ npm run test
 npm run build
 ```
 
-Tests cover normalization, grouped keyword discovery, official HTML parsing, 0–100 score rules and explanations, 2028 manual review, URL canonicalization, legacy and versioned duplicate keys, provenance, material-change detection, strict notification selection, deadline/GPA/graduation-year parsing, underclass eligibility, stale handling, cron authorization, EST/EDT scheduling, and saved source fixtures.
+Tests cover normalization, grouped keyword discovery, program/listing/feed/sitemap/calendar parsing, controlled search validation, 0–100 category-aware score rules, 2028 manual review, institution eligibility, URL/program-family/cohort duplicate keys, multi-source provenance, material-change detection, notification fingerprints, deadline/GPA/graduation-year parsing, underclass eligibility, stale handling, cron authorization, EST/EDT scheduling, and saved source fixtures.
 
 ## Deploy to Vercel
 

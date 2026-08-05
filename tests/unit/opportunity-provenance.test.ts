@@ -30,6 +30,11 @@ describe("opportunity source provenance", () => {
         discoveredUrl: "https://stemgateway.nasa.gov/s/course-offering/a0BSJ000000Cl4D2AS/",
         contentHash: "hash-1",
         isOfficial: true,
+        discoveryChannel: "official_program_page",
+        referringUrl: "https://www.nasa.gov/learning-resources/internship-programs/",
+        discoveryQuery: null,
+        urlRole: "application",
+        parserConfidence: 0.94,
       },
       firstSeenAt,
     );
@@ -39,6 +44,7 @@ describe("opportunity source provenance", () => {
         opportunityId: "opportunity-1",
         sourceName: "NASA Internships",
         isOfficial: true,
+        urlRole: "application",
         firstSeenAt,
         lastSeenAt: firstSeenAt,
       }),
@@ -57,6 +63,11 @@ describe("opportunity source provenance", () => {
       discoveredUrl: "https://stemgateway.nasa.gov/s/course-offering/a0BSJ000000Cl4D2AS/",
       contentHash: "hash-1",
       isOfficial: true,
+      discoveryChannel: "official_listing" as const,
+      referringUrl: null,
+      discoveryQuery: null,
+      urlRole: "overview" as const,
+      parserConfidence: 0.9,
     };
 
     await observeOpportunitySource(store, base, firstSeenAt);

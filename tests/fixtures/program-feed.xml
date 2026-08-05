@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Innovation Programs</title>
+  <entry>
+    <title>Applications Open for AI Fellows</title>
+    <link href="https://innovation.example.edu/programs/ai-fellows" />
+    <updated>2026-08-03T14:00:00Z</updated>
+  </entry>
+  <entry>
+    <title>Campus News</title>
+    <link href="https://outside.example/news" />
+  </entry>
+</feed>

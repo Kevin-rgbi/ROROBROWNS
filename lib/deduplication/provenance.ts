@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { opportunitySources } from "@/lib/db/schema";
+import type { DiscoveryChannel, OpportunityUrlRole } from "@/lib/domain";
 
 export type OpportunitySourceObservationInput = {
   opportunityId: string;
@@ -10,6 +11,11 @@ export type OpportunitySourceObservationInput = {
   discoveredUrl: string;
   contentHash: string;
   isOfficial: boolean;
+  discoveryChannel?: DiscoveryChannel | null;
+  referringUrl?: string | null;
+  discoveryQuery?: string | null;
+  urlRole?: OpportunityUrlRole | null;
+  parserConfidence?: number | null;
 };
 
 export type OpportunitySourceObservation = OpportunitySourceObservationInput & {
@@ -26,7 +32,16 @@ export async function observeOpportunitySource(
   input: OpportunitySourceObservationInput,
   observedAt = new Date(),
 ) {
-  await store.upsert({ ...input, firstSeenAt: observedAt, lastSeenAt: observedAt });
+  await store.upsert({
+    ...input,
+    discoveryChannel: input.discoveryChannel ?? "official_listing",
+    referringUrl: input.referringUrl ?? input.sourceUrl,
+    discoveryQuery: input.discoveryQuery ?? null,
+    urlRole: input.urlRole ?? "overview",
+    parserConfidence: input.parserConfidence ?? null,
+    firstSeenAt: observedAt,
+    lastSeenAt: observedAt,
+  });
 }
 
 type Database = ReturnType<typeof getDb>;
@@ -46,6 +61,11 @@ export function createDrizzleOpportunitySourceStore(database: Database): Opportu
             isOfficial: observation.isOfficial,
             lastSeenAt: observation.lastSeenAt,
             contentHash: observation.contentHash,
+            discoveryChannel: observation.discoveryChannel,
+            referringUrl: observation.referringUrl,
+            discoveryQuery: observation.discoveryQuery,
+            urlRole: observation.urlRole,
+            parserConfidence: observation.parserConfidence,
           },
         });
     },

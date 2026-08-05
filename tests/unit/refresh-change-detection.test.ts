@@ -42,6 +42,14 @@ describe("refresh change detection", () => {
     });
   });
 
+  it("detects reopened program states, deadline extensions, and cohort changes", () => {
+    const closed = { ...existing, isActive: false, programApplicationState: "closed" as const, cohortYear: 2026, applicationDeadline: new Date("2026-08-01") };
+    const reopened = { ...closed, isActive: true, programApplicationState: "open" as const, cohortYear: 2027, applicationDeadline: new Date("2027-09-01") };
+    const result = classifyOpportunityChange(closed, reopened);
+    expect(result.type).toBe("reopened");
+    expect(result.changedFields).toEqual(expect.arrayContaining(["programApplicationState", "cohortYear", "applicationDeadline"]));
+  });
+
   it("normalizes description formatting before content comparison", () => {
     const base = {
       company: "Official Program",
