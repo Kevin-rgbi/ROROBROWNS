@@ -1,4 +1,4 @@
-import type { SourceType } from "@/lib/domain";
+import type { SourceKind, SourceType } from "@/lib/domain";
 import { getDb } from "@/lib/db";
 import { sources } from "@/lib/db/schema";
 
@@ -9,6 +9,8 @@ export type CuratedSourceDefinition = {
   name: string;
   company: string;
   sourceType: SourceType;
+  sourceKind?: SourceKind;
+  organization?: string;
   sourceUrl: string;
   boardToken?: string;
   priority: number;
@@ -16,10 +18,18 @@ export type CuratedSourceDefinition = {
   locationScope: readonly string[];
   keywordGroups: readonly DiscoveryKeywordGroup[];
   detailPageLimit?: number;
+  allowedDomains?: readonly string[];
+  includePatterns?: readonly string[];
+  excludePatterns?: readonly string[];
+  crawlDepth?: number;
+  refreshIntervalHours?: number;
+  parser?: string;
+  keywordHints?: readonly string[];
+  metadata?: Record<string, unknown>;
   enabledByDefault: boolean;
 };
 
-export const CURATED_SOURCES: readonly CuratedSourceDefinition[] = [
+const BASE_CURATED_SOURCES = [
   {
     name: "NSF Research Experiences for Undergraduates",
     company: "National Science Foundation",
@@ -464,34 +474,285 @@ export const CURATED_SOURCES: readonly CuratedSourceDefinition[] = [
     detailPageLimit: 10,
     enabledByDefault: true,
   },
-] as const;
+  {
+    name: "Hunter College Undergraduate Research",
+    company: "Hunter College",
+    sourceType: "custom-html",
+    sourceKind: "listing_page",
+    sourceUrl: "https://www.hunter.cuny.edu/students/opportunities/research/",
+    priority: 99,
+    category: "research",
+    locationScope: ["New York City"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["www.hunter.cuny.edu", "hunter.cuny.edu"],
+    includePatterns: ["research", "fellowship", "program", "opportunit", "funding", "award"],
+    excludePatterns: ["/faculty/", "/news/", "/about/", "/privacy"],
+    detailPageLimit: 12,
+    refreshIntervalHours: 48,
+    enabledByDefault: true,
+  },
+  {
+    name: "Hunter College Research Programs",
+    company: "Hunter College",
+    sourceType: "custom-html",
+    sourceKind: "listing_page",
+    sourceUrl: "https://www.hunter.cuny.edu/artsci/psychology/undergraduate/research/research-programs/",
+    priority: 98,
+    category: "biomedical",
+    locationScope: ["New York City"],
+    keywordGroups: ["ai-data", "biomedical", "programs"],
+    allowedDomains: ["www.hunter.cuny.edu", "hunter.cuny.edu"],
+    includePatterns: ["research", "program", "apply", "endure", "standout", "marc"],
+    excludePatterns: ["/faculty/", "/news/", "/about/"],
+    detailPageLimit: 10,
+    refreshIntervalHours: 48,
+    enabledByDefault: true,
+  },
+  {
+    name: "Stony Brook URECA Funding Opportunities",
+    company: "Stony Brook University",
+    sourceType: "custom-html",
+    sourceKind: "listing_page",
+    sourceUrl: "https://www.stonybrook.edu/ureca/funding-opportunities/",
+    priority: 94,
+    category: "research",
+    locationScope: ["Long Island", "New York"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["www.stonybrook.edu", "stonybrook.edu", "llrc.stonybrook.edu"],
+    includePatterns: ["ureca", "funding", "opportunit", "research", "fellowship", "summer"],
+    excludePatterns: ["/faculty/", "/about/", "/contact/"],
+    detailPageLimit: 12,
+    refreshIntervalHours: 48,
+    enabledByDefault: true,
+  },
+  {
+    name: "NYU Startup Accelerator Program",
+    company: "New York University",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://entrepreneur.nyu.edu/resource/startup-accelerator-program/",
+    priority: 94,
+    category: "early-career",
+    locationScope: ["New York City"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["entrepreneur.nyu.edu"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 24,
+    enabledByDefault: true,
+  },
+  {
+    name: "Yale Tsai CITY Programs",
+    company: "Yale University",
+    sourceType: "custom-html",
+    sourceKind: "listing_page",
+    sourceUrl: "https://city.yale.edu/programs",
+    priority: 89,
+    category: "early-career",
+    locationScope: ["New Haven", "Connecticut"],
+    keywordGroups: ["software", "ai-data", "programs"],
+    allowedDomains: ["city.yale.edu"],
+    includePatterns: ["program", "accelerator", "fellowship", "launch-pad", "joiner", "innovation"],
+    excludePatterns: ["past-program", "news", "about", "privacy"],
+    detailPageLimit: 10,
+    refreshIntervalHours: 48,
+    enabledByDefault: true,
+  },
+  {
+    name: "Cornell Tech Runway Startups",
+    company: "Cornell Tech",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://tech.cornell.edu/impact/runway/",
+    priority: 88,
+    category: "early-career",
+    locationScope: ["New York City"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["tech.cornell.edu"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 24,
+    enabledByDefault: false,
+  },
+  {
+    name: "Columbia Entrepreneurship Programs",
+    company: "Columbia University",
+    sourceType: "custom-html",
+    sourceKind: "listing_page",
+    sourceUrl: "https://entrepreneurship.columbia.edu/what-we-do/",
+    priority: 88,
+    category: "early-career",
+    locationScope: ["New York City"],
+    keywordGroups: ["software", "ai-data", "programs"],
+    allowedDomains: ["entrepreneurship.columbia.edu", "business.columbia.edu", "www.cc-seas.columbia.edu"],
+    includePatterns: ["startup", "venture", "program", "competition", "jade", "lab"],
+    excludePatterns: ["student-groups", "news", "about", "privacy"],
+    detailPageLimit: 10,
+    refreshIntervalHours: 48,
+    enabledByDefault: false,
+  },
+  {
+    name: "Stanford Biodesign Innovation Fellowship",
+    company: "Stanford University",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://biodesign.stanford.edu/programs/fellowships/innovation-fellowships.html",
+    priority: 87,
+    category: "biomedical",
+    locationScope: ["Stanford", "California"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["biodesign.stanford.edu"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 24,
+    enabledByDefault: true,
+  },
+  {
+    name: "Activate Fellowship Applications",
+    company: "Activate",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://activate.org/apply",
+    priority: 86,
+    category: "early-career",
+    locationScope: ["New York City", "United States", "Remote"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["activate.org"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 24,
+    enabledByDefault: true,
+  },
+  {
+    name: "Creative Destruction Lab Applications",
+    company: "Creative Destruction Lab",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://creativedestructionlab.com/application-triage/",
+    priority: 83,
+    category: "early-career",
+    locationScope: ["United States", "Global"],
+    keywordGroups: ["software", "ai-data", "biomedical", "programs"],
+    allowedDomains: ["creativedestructionlab.com"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 48,
+    enabledByDefault: true,
+  },
+  {
+    name: "Entrepreneurs Roundtable Accelerator Applications",
+    company: "Entrepreneurs Roundtable Accelerator",
+    sourceType: "custom-html",
+    sourceKind: "program_page",
+    sourceUrl: "https://www.eranyc.com/apply/",
+    priority: 82,
+    category: "early-career",
+    locationScope: ["New York City"],
+    keywordGroups: ["software", "ai-data", "programs"],
+    allowedDomains: ["www.eranyc.com", "eranyc.com"],
+    detailPageLimit: 1,
+    refreshIntervalHours: 24,
+    enabledByDefault: true,
+  },
+] as const satisfies readonly CuratedSourceDefinition[];
+
+export type ResolvedCuratedSourceDefinition = CuratedSourceDefinition & {
+  sourceKind: SourceKind;
+  allowedDomains: readonly string[];
+  refreshIntervalHours: number;
+};
+
+const DEFAULT_SOURCE_KIND: Record<SourceType, SourceKind> = {
+  greenhouse: "greenhouse",
+  lever: "lever",
+  ashby: "ashby",
+  "custom-json": "custom_json",
+  "custom-html": "custom_html",
+};
+
+export const CURATED_SOURCES: readonly ResolvedCuratedSourceDefinition[] = BASE_CURATED_SOURCES.map((definition) => {
+  const source: CuratedSourceDefinition = definition;
+  const sourceKind = source.sourceKind ?? DEFAULT_SOURCE_KIND[source.sourceType];
+  return {
+    ...source,
+    sourceKind,
+    allowedDomains: source.allowedDomains ?? [new URL(source.sourceUrl).hostname],
+    refreshIntervalHours: source.refreshIntervalHours ?? (["listing_page", "sitemap", "calendar"].includes(sourceKind) ? 48 : 24),
+  };
+});
 
 export function getCuratedSourceMetadata(sourceName: string) {
   return CURATED_SOURCES.find((source) => source.name === sourceName);
 }
 
 type SourceInsert = typeof sources.$inferInsert;
-type SourceUpdate = Pick<SourceInsert, "company" | "sourceType" | "sourceUrl" | "boardToken" | "priority" | "updatedAt">;
+type SourceUpdate = Pick<SourceInsert,
+  | "company"
+  | "sourceType"
+  | "sourceKind"
+  | "organization"
+  | "sourceUrl"
+  | "boardToken"
+  | "priority"
+  | "parser"
+  | "categoryHints"
+  | "keywordHints"
+  | "allowedDomains"
+  | "includePatterns"
+  | "excludePatterns"
+  | "crawlDepth"
+  | "detailPageLimit"
+  | "refreshIntervalHours"
+  | "metadata"
+  | "updatedAt"
+>;
 
 export function sourceInsertValues(source: CuratedSourceDefinition): SourceInsert {
+  const sourceKind = source.sourceKind ?? ({
+    greenhouse: "greenhouse",
+    lever: "lever",
+    ashby: "ashby",
+    "custom-json": "custom_json",
+    "custom-html": "custom_html",
+  } as const)[source.sourceType];
   return {
     name: source.name,
     company: source.company,
     sourceType: source.sourceType,
+    sourceKind,
+    organization: source.organization ?? source.company,
     sourceUrl: source.sourceUrl,
     boardToken: source.boardToken ?? null,
     enabled: source.enabledByDefault,
     priority: source.priority,
+    parser: source.parser ?? null,
+    categoryHints: [source.category],
+    keywordHints: [...(source.keywordHints ?? [])],
+    allowedDomains: [...(source.allowedDomains ?? [new URL(source.sourceUrl).hostname])],
+    includePatterns: [...(source.includePatterns ?? [])],
+    excludePatterns: [...(source.excludePatterns ?? [])],
+    crawlDepth: source.crawlDepth ?? 1,
+    detailPageLimit: source.detailPageLimit ?? 20,
+    refreshIntervalHours: source.refreshIntervalHours ?? 24,
+    metadata: source.metadata ?? {},
   };
 }
 
 export function sourceConflictUpdateValues(source: CuratedSourceDefinition, updatedAt = new Date()): SourceUpdate {
+  const insert = sourceInsertValues(source);
   return {
-    company: source.company,
-    sourceType: source.sourceType,
-    sourceUrl: source.sourceUrl,
-    boardToken: source.boardToken ?? null,
-    priority: source.priority,
+    company: insert.company,
+    sourceType: insert.sourceType,
+    sourceKind: insert.sourceKind,
+    organization: insert.organization,
+    sourceUrl: insert.sourceUrl,
+    boardToken: insert.boardToken,
+    priority: insert.priority,
+    parser: insert.parser,
+    categoryHints: insert.categoryHints,
+    keywordHints: insert.keywordHints,
+    allowedDomains: insert.allowedDomains,
+    includePatterns: insert.includePatterns,
+    excludePatterns: insert.excludePatterns,
+    crawlDepth: insert.crawlDepth,
+    detailPageLimit: insert.detailPageLimit,
+    refreshIntervalHours: insert.refreshIntervalHours,
+    metadata: insert.metadata,
     updatedAt,
   };
 }

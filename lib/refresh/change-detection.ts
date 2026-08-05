@@ -7,6 +7,11 @@ export type OpportunityChangeComparable = {
   location: string | null;
   applyUrl: string;
   isActive: boolean;
+  applicationDeadline?: Date | null;
+  priorityDeadline?: Date | null;
+  programApplicationState?: string | null;
+  cohortYear?: number | null;
+  eligibilityResult?: unknown;
 };
 
 export type OpportunityChange = {
@@ -28,14 +33,22 @@ export function classifyOpportunityChange(
   incoming: OpportunityChangeComparable,
 ): OpportunityChange {
   if (!existing) return { type: "new", changedFields: [], notificationEligible: true };
+  const programChangedFields: string[] = [];
+  if (existing.isActive !== incoming.isActive) programChangedFields.push("isActive");
+  if (!sameDate(existing.applicationDeadline ?? null, incoming.applicationDeadline ?? null)) programChangedFields.push("applicationDeadline");
+  if (!sameDate(existing.priorityDeadline ?? null, incoming.priorityDeadline ?? null)) programChangedFields.push("priorityDeadline");
+  if (!sameText(existing.programApplicationState ?? null, incoming.programApplicationState ?? null)) programChangedFields.push("programApplicationState");
+  if ((existing.cohortYear ?? null) !== (incoming.cohortYear ?? null)) programChangedFields.push("cohortYear");
+  if (JSON.stringify(existing.eligibilityResult ?? null) !== JSON.stringify(incoming.eligibilityResult ?? null)) programChangedFields.push("eligibilityResult");
   if (existing.isActive && !incoming.isActive) {
-    return { type: "closed", changedFields: ["isActive"], notificationEligible: false };
+    return { type: "closed", changedFields: programChangedFields, notificationEligible: false };
   }
   if (!existing.isActive && incoming.isActive) {
-    return { type: "reopened", changedFields: ["isActive"], notificationEligible: true };
+    return { type: "reopened", changedFields: programChangedFields, notificationEligible: true };
   }
 
   const changedFields: string[] = [];
+  changedFields.push(...programChangedFields);
   if (existing.contentHash !== incoming.contentHash) changedFields.push("contentHash");
   if (!sameDate(existing.deadline, incoming.deadline)) changedFields.push("deadline");
   if (!sameText(existing.eligibility, incoming.eligibility)) changedFields.push("eligibility");

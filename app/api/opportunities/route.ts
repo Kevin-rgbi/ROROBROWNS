@@ -25,6 +25,8 @@ export async function GET(request: Request) {
     if (query.data.company) items = items.filter((item) => item.company === query.data.company);
     if (query.data.location) items = items.filter((item) => item.location?.toLowerCase().includes(query.data.location!.toLowerCase()));
     if (query.data.type) items = items.filter((item) => item.opportunityType === query.data.type);
+    if (query.data.category) items = items.filter((item) => item.category === query.data.category);
+    if (query.data.subtype) items = items.filter((item) => item.subtype === query.data.subtype);
     if (query.data.remote) items = items.filter((item) => item.remoteStatus === query.data.remote);
     if (query.data.semester) items = items.filter((item) => item.semester === query.data.semester);
     if (query.data.programYear) items = items.filter((item) => item.programYear === query.data.programYear);

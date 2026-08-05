@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   selectNotificationOpportunities,
+  selectNotificationOpportunitiesWithHistory,
   type NotificationOpportunityCandidate,
 } from "@/lib/notifications/selection";
 
@@ -65,5 +66,11 @@ describe("nightly notification selection", () => {
     const selected = selectNotificationOpportunities(items, now);
     expect(selected).toHaveLength(10);
     expect(selected.slice(0, 3).map((item) => item.position)).toEqual(["Role 1", "Role 2", "Role 0"]);
+  });
+
+  it("suppresses a multi-source rediscovery already present in notification history", () => {
+    const item = candidate({ opportunityId: "opportunity-1", subtype: "fellowship", category: "research" });
+    const selected = selectNotificationOpportunitiesWithHistory([item], new Set([item.opportunityId!]));
+    expect(selected).toEqual([]);
   });
 });

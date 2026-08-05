@@ -24,14 +24,33 @@ describe("curated source registry", () => {
       expect(source.priority).toBeLessThanOrEqual(100);
       expect(source.keywordGroups.length).toBeGreaterThan(0);
       expect(source.detailPageLimit ?? 20).toBeLessThanOrEqual(20);
+      expect(source.allowedDomains.length).toBeGreaterThan(0);
+      const parsed = new URL(source.sourceUrl);
+      if (/\.(?:edu|cuny\.edu)$/.test(parsed.hostname)) expect(parsed.pathname).not.toBe("/");
     }
+  });
+
+  it.each([
+    ["Hunter College", "listing_page"],
+    ["Stony Brook University", "listing_page"],
+    ["New York University", "program_page"],
+    ["Yale University", "listing_page"],
+    ["Cornell Tech", "program_page"],
+    ["Stanford University", "program_page"],
+    ["Activate", "program_page"],
+  ] as const)("includes a bounded official %s source", (company, kind) => {
+    expect(CURATED_SOURCES.some((source) => source.company === company && source.sourceKind === kind)).toBe(true);
   });
 
   it("never includes administrator controls or health history in conflict updates", () => {
     const update = sourceConflictUpdateValues(CURATED_SOURCES[0], new Date("2026-08-03T08:00:00.000Z"));
 
     expect(Object.keys(update).sort()).toEqual(
-      ["boardToken", "company", "priority", "sourceType", "sourceUrl", "updatedAt"].sort(),
+      [
+        "allowedDomains", "boardToken", "categoryHints", "company", "crawlDepth", "detailPageLimit", "excludePatterns",
+        "includePatterns", "keywordHints", "metadata", "organization", "parser", "priority", "refreshIntervalHours",
+        "sourceKind", "sourceType", "sourceUrl", "updatedAt",
+      ].sort(),
     );
     expect(update).not.toHaveProperty("enabled");
     expect(update).not.toHaveProperty("failureCount");

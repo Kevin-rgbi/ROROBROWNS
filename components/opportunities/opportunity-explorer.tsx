@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import type { OpportunityView } from "@/lib/domain";
-import { APPLICATION_STATUSES, CLASS_YEARS, ELIGIBILITY_STATUSES, FINAL_CLASSIFICATIONS, OPPORTUNITY_TYPES } from "@/lib/domain";
+import { APPLICATION_STATUSES, CLASS_YEARS, ELIGIBILITY_STATUSES, FINAL_CLASSIFICATIONS, OPPORTUNITY_CATEGORIES, OPPORTUNITY_SUBTYPES, OPPORTUNITY_TYPES } from "@/lib/domain";
 
 const PAGE_SIZE = 10;
 const GRADUATION_YEARS = [2026, 2027, 2028, 2029, 2030, 2031];
@@ -29,6 +29,8 @@ export function OpportunityExplorer({ opportunities, isAdmin, now }: { opportuni
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [page, setPage] = useState(Number(searchParams.get("page") ?? 1));
   const [type, setType] = useState(searchParams.get("type") ?? "all");
+  const [category, setCategory] = useState(searchParams.get("category") ?? "all");
+  const [subtype, setSubtype] = useState(searchParams.get("subtype") ?? "all");
   const [locationFilter, setLocationFilter] = useState(searchParams.get("loc") ?? searchParams.get("location") ?? searchParams.get("remote") ?? "all");
   const [status, setStatus] = useState(searchParams.get("status") ?? "all");
   const [score, setScore] = useState(searchParams.get("score") ?? "-100");
@@ -52,6 +54,8 @@ export function OpportunityExplorer({ opportunities, isAdmin, now }: { opportuni
       if (search) params.set("q", search);
       if (page > 1) params.set("page", String(page));
       if (type !== "all") params.set("type", type);
+      if (category !== "all") params.set("category", category);
+      if (subtype !== "all") params.set("subtype", subtype);
       if (locationFilter !== "all") params.set("loc", locationFilter);
       if (status !== "all") params.set("status", status);
       if (score !== "-100") params.set("score", score);
@@ -71,13 +75,15 @@ export function OpportunityExplorer({ opportunities, isAdmin, now }: { opportuni
       router.replace(`/opportunities${params.size ? `?${params}` : ""}`, { scroll: false });
     }, 300);
     return () => clearTimeout(timer);
-  }, [active, classYear, classification, company, deadline, discovered, eligibility, gpa, graduationYear, locationFilter, page, paid, programYear, router, score, search, semester, sort, status, type]);
+  }, [active, category, classYear, classification, company, deadline, discovered, eligibility, gpa, graduationYear, locationFilter, page, paid, programYear, router, score, search, semester, sort, status, subtype, type]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return opportunities
       .filter((item) => !q || `${item.company} ${item.position} ${item.location} ${item.requiredMajor ?? ""}`.toLowerCase().includes(q))
       .filter((item) => type === "all" || item.opportunityType === type)
+      .filter((item) => category === "all" || item.category === category)
+      .filter((item) => subtype === "all" || item.subtype === subtype)
       .filter((item) => matchesLocationFilter(item, locationFilter))
       .filter((item) => !isAdmin || status === "all" || item.applicationStatus === status)
       .filter((item) => item.matchScore >= Number(score))
@@ -94,16 +100,16 @@ export function OpportunityExplorer({ opportunities, isAdmin, now }: { opportuni
       .filter((item) => deadline === "all" || (deadline === "unknown" ? !item.deadline : deadline === "rolling" ? !item.deadline && /rolling/i.test(item.description) : item.deadline && item.deadline.getTime() >= now && item.deadline.getTime() <= now + Number(deadline) * 86_400_000))
       .filter((item) => discovered === "all" || item.dateDiscovered.getTime() >= now - Number(discovered) * 86_400_000)
       .sort((a, b) => sort === "newest" ? b.dateDiscovered.getTime() - a.dateDiscovered.getTime() : sort === "deadline" ? (a.deadline?.getTime() ?? Infinity) - (b.deadline?.getTime() ?? Infinity) : sort === "company" ? a.company.localeCompare(b.company) : b.matchScore - a.matchScore);
-  }, [active, classYear, classification, company, deadline, discovered, eligibility, gpa, graduationYear, isAdmin, locationFilter, now, opportunities, paid, programYear, score, search, semester, sort, status, type]);
+  }, [active, category, classYear, classification, company, deadline, discovered, eligibility, gpa, graduationYear, isAdmin, locationFilter, now, opportunities, paid, programYear, score, search, semester, sort, status, subtype, type]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const clear = () => { setSearch(""); setType("all"); setLocationFilter("all"); setStatus("all"); setScore("-100"); setClassification("APPLY NOW"); setEligibility("all"); setClassYear("all"); setGraduationYear("all"); setSort("score"); setCompany("all"); setSemester("all"); setProgramYear("all"); setPaid("all"); setActive("active"); setGpa("all"); setDeadline("all"); setDiscovered("all"); setPage(1); };
+  const clear = () => { setSearch(""); setType("all"); setCategory("all"); setSubtype("all"); setLocationFilter("all"); setStatus("all"); setScore("-100"); setClassification("APPLY NOW"); setEligibility("all"); setClassYear("all"); setGraduationYear("all"); setSort("score"); setCompany("all"); setSemester("all"); setProgramYear("all"); setPaid("all"); setActive("active"); setGpa("all"); setDeadline("all"); setDiscovered("all"); setPage(1); };
   const companies = [...new Set(opportunities.map((item) => item.company))].sort();
   const semesters = [...new Set(opportunities.map((item) => item.semester).filter((value): value is string => Boolean(value)))].sort();
   const years = [...new Set(opportunities.map((item) => item.programYear).filter((value): value is number => Boolean(value)))].sort();
-  const advancedCount = [company, programYear, gpa, discovered].filter((value) => value !== "all").length + (active !== "active" ? 1 : 0) + (score !== "-100" ? 1 : 0);
+  const advancedCount = [category, subtype, company, programYear, gpa, discovered].filter((value) => value !== "all").length + (active !== "active" ? 1 : 0) + (score !== "-100" ? 1 : 0);
 
   return (
     <div className="space-y-4">
@@ -121,6 +127,8 @@ export function OpportunityExplorer({ opportunities, isAdmin, now }: { opportuni
         {isAdmin ? <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{APPLICATION_STATUSES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select> : <div className="hidden xl:block" />}
         <Select value={sort} onValueChange={(value) => setSort(value)}><SelectTrigger className="w-full"><SelectValue placeholder="Sort" /></SelectTrigger><SelectContent><SelectItem value="score">Highest match</SelectItem><SelectItem value="newest">Newest discovered</SelectItem><SelectItem value="deadline">Nearest deadline</SelectItem><SelectItem value="company">Company name</SelectItem></SelectContent></Select>
         <Sheet><SheetTrigger asChild><Button variant="outline"><SlidersHorizontal className="size-4" />More{advancedCount ? ` (${advancedCount})` : ""}</Button></SheetTrigger><SheetContent className="overflow-y-auto"><SheetHeader><SheetTitle>Advanced filters</SheetTitle><SheetDescription>Narrow by program period, dates, requirements, and record state.</SheetDescription></SheetHeader><div className="space-y-5 px-4 pb-6">
+          <div className="space-y-2"><Label>Opportunity category</Label><Select value={category} onValueChange={(value) => { setCategory(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All categories</SelectItem>{OPPORTUNITY_CATEGORIES.map((value) => <SelectItem key={value} value={value}>{value.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-2"><Label>Opportunity subtype</Label><Select value={subtype} onValueChange={(value) => { setSubtype(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All subtypes</SelectItem>{OPPORTUNITY_SUBTYPES.map((value) => <SelectItem key={value} value={value}>{value.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-2"><Label>Company</Label><Select value={company} onValueChange={(value) => { setCompany(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All companies</SelectItem>{companies.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-2"><Label>Program year</Label><Select value={programYear} onValueChange={(value) => { setProgramYear(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All years</SelectItem>{years.map((value) => <SelectItem key={value} value={String(value)}>{value}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-2"><Label>Minimum score</Label><Select value={score} onValueChange={(value) => { setScore(value); setPage(1); }}><SelectTrigger className="w-full"><SelectValue placeholder="Minimum score" /></SelectTrigger><SelectContent>{[-100, 0, 4, 7, 10, 13].map((value) => <SelectItem key={value} value={String(value)}>{value === -100 ? "Any score" : `Score ${value}+`}</SelectItem>)}</SelectContent></Select></div>

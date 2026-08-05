@@ -4,6 +4,8 @@ import { evaluateEligibility } from "@/lib/eligibility";
 import { hasBiomedicalComputingSignal } from "@/lib/normalization/keywords";
 import { cleanText } from "@/lib/normalization/parsers";
 import { DEFAULT_SEARCH_PROFILE } from "@/lib/search-profile/defaults";
+import { isProgramOpportunity } from "@/lib/eligibility/program";
+import { scoreProgramOpportunity } from "@/lib/scoring/program";
 
 function reason(code: string, label: string, points: number): ScoreReason {
   return { code, label, points };
@@ -43,6 +45,7 @@ const SUPPORT = /\b(housing|relocation|travel support|travel assistance|travel r
 const REQUIRED_ADVANCED_WET_LAB = /\b(?:must|required|requires?|minimum)\b[^.]{0,100}\b(?:flow cytometry|cell culture|animal handling|mouse handling|western blot|pcr|tissue staining|wet[- ]lab)\b/;
 
 export function scoreOpportunity(input: OpportunityInput, now = new Date(), profile: SearchProfileValues = DEFAULT_SEARCH_PROFILE) {
+  if (isProgramOpportunity(input)) return scoreProgramOpportunity(input, profile, now);
   const opportunityText = cleanText(`${input.position} ${input.location ?? ""} ${input.description} ${input.eligibility ?? ""}`).toLowerCase();
   const text = `${cleanText(input.company).toLowerCase()} ${opportunityText}`;
   const eligibility = evaluateEligibility(input, now, profile);

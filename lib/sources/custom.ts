@@ -4,9 +4,10 @@ import { chooseApplicationLinkWithQwen } from "@/lib/ai/application-link";
 import { chooseApplicationLink, rankApplicationLinks, type ApplicationLinkCandidate } from "@/lib/sources/application-links";
 import { fetchWithPolicy } from "@/lib/sources/fetch";
 import { fetchLspacePrograms, isLspaceProgramCatalog } from "@/lib/sources/lspace";
-import { extractOfficialProgramCandidates, isViableOfficialProgramTitle, parseOfficialProgramDetail } from "@/lib/sources/official-html";
+import { extractOfficialProgramCandidates, isViableOfficialProgramTitle } from "@/lib/sources/official-html";
 import { getCuratedSourceMetadata } from "@/lib/sources/registry";
 import type { SourceAdapter } from "@/lib/sources/types";
+import { parseProgramPageWithFallback } from "@/lib/sources/program-page";
 
 function stringValue(record: Record<string, unknown>, keys: string[]) {
   for (const key of keys) if (typeof record[key] === "string" && record[key]) return record[key] as string;
@@ -82,15 +83,15 @@ export const customHtmlAdapter: SourceAdapter = {
       for (const candidate of candidates) {
         try {
           const detailResponse = await fetchWithPolicy(candidate.url, { headers: { Accept: "text/html" } });
-          const row = parseOfficialProgramDetail(await detailResponse.text(), candidate.url, source);
-          if (isViableOfficialProgramTitle(row.position)) rows.push(row);
+          const result = await parseProgramPageWithFallback(await detailResponse.text(), candidate.url, source);
+          if (result.detection.decision === "accept" && isViableOfficialProgramTitle(result.input.position)) rows.push(result.input);
         } catch {
           // A single inaccessible detail page must not fail the rest of an official source.
         }
       }
       if (rows.length) return rows;
-      const fallback = parseOfficialProgramDetail(sourceHtml, source.sourceUrl, source);
-      return isViableOfficialProgramTitle(fallback.position) ? [fallback] : [];
+      const fallback = await parseProgramPageWithFallback(sourceHtml, source.sourceUrl, source);
+      return fallback.detection.decision === "accept" && isViableOfficialProgramTitle(fallback.input.position) ? [fallback.input] : [];
     }
     const $ = load(sourceHtml);
     const parsedRows: Array<{

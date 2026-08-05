@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:student-hackathon-2026@example.edu
+DTSTART:20260912T140000Z
+DTEND:20260913T220000Z
+SUMMARY:Student AI Hackathon Applications
+DESCRIPTION:Apply for the selective student AI hackathon by September 1.
+LOCATION:New York, NY
+URL:https://innovation.example.edu/hackathon/apply
+END:VEVENT
+BEGIN:VEVENT
+UID:faculty-meeting@example.edu
+DTSTART:20260920T140000Z
+SUMMARY:Faculty Meeting
+END:VEVENT
+END:VCALENDAR

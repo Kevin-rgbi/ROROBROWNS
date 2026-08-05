@@ -2,6 +2,7 @@ import type { ClassYear, EligibilityConfidence, EligibilityStatus, OpportunityIn
 import { CLASS_YEARS } from "@/lib/domain";
 import { cleanText } from "@/lib/normalization/parsers";
 import { DEFAULT_SEARCH_PROFILE } from "@/lib/search-profile/defaults";
+import { evaluateProgramEligibility, isProgramOpportunity } from "@/lib/eligibility/program";
 
 const UNDERGRAD_CLASS_YEARS: ClassYear[] = ["Freshman", "Sophomore", "Junior", "Senior"];
 type VerifiableOpportunity = OpportunityInput & { isActive?: boolean; missingCheckCount?: number; dateDiscovered?: Date; lastVerified?: Date };
@@ -19,6 +20,25 @@ export type EligibilityEvaluation = {
 };
 
 export function evaluateEligibility(input: OpportunityInput, now = new Date(), profile: SearchProfileValues = DEFAULT_SEARCH_PROFILE): EligibilityEvaluation {
+  if (isProgramOpportunity(input)) {
+    const program = evaluateProgramEligibility(input, profile, now);
+    const status = program.status === "eligible" ? "Eligible" : program.status === "likely_eligible" ? "Likely eligible" : program.status === "uncertain" ? "Eligibility unclear" : "Not eligible";
+    const confidence = program.confidence >= 0.85 ? "High" : program.confidence >= 0.65 ? "Medium" : "Low";
+    const hardReasons = program.status === "ineligible" ? program.reasons : [];
+    const graduationYears = input.eligibleGraduationYears ?? [];
+    const eligibleClassYears = input.educationLevels?.includes("undergraduate") ? UNDERGRAD_CLASS_YEARS : [];
+    return {
+      status,
+      confidence,
+      reasons: [...program.reasons, ...program.missingInformation].slice(0, 8),
+      hardReasons,
+      eligibleClassYears,
+      graduationYears,
+      dateWarnings: [],
+      verificationStatus: input.programApplicationState === "open" || input.programApplicationState === "rolling" ? "Appears open" : "Needs review",
+      verificationConfidence: input.parserConfidence && input.parserConfidence >= 0.8 ? "High" : "Medium",
+    };
+  }
   const title = cleanText(input.position).toLowerCase();
   const text = `${input.position} ${input.location ?? ""} ${input.description} ${input.eligibility ?? ""} ${input.requiredGraduationYear ?? ""} ${input.requiredMajor ?? ""}`.toLowerCase();
   const clean = cleanText(text).toLowerCase();

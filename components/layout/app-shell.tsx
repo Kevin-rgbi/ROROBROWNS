@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, FolderKanban, Gauge, History, KeyRound, LockKeyhole, Menu, Radar, Rocket, Settings, SlidersHorizontal, Telescope } from "lucide-react";
+import { BrainCircuit, FolderKanban, Gauge, History, KeyRound, LockKeyhole, Menu, Radar, Rocket, SearchCheck, Settings, SlidersHorizontal, Telescope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -18,6 +18,7 @@ const adminNavigation = [
   { href: "/admin", label: "Admin", icon: SlidersHorizontal },
   { href: "/admin/resume", label: "AI resume", icon: BrainCircuit },
   { href: "/admin/sources", label: "Sources", icon: Radar },
+  { href: "/admin/discovery", label: "Discovery control", icon: SearchCheck },
   { href: "/admin/keywords", label: "Keywords", icon: KeyRound },
   { href: "/admin/refresh-runs", label: "Refresh history", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
